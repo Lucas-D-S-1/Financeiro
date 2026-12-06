@@ -10,7 +10,7 @@
 // duas telas (D-025). O estado 0 (bloqueio seguro) é o cartão do
 // D001_Estados_v2, sem mudança.
 import fontes from './fontes-complementos.mjs';
-import { controladorDelegado } from './perfil-delegado.mjs';
+import { controladorDelegado } from './perfil-delegado.mjs?v=20261206-perfil';
 
 const parse = s => new DOMParser().parseFromString(s, 'text/html').querySelector('x-dc > div');
 const clone = n => document.importNode(n, true);
@@ -60,7 +60,7 @@ const perfis = controladorDelegado({
   mostrar() { delegada = true; fecharTela(); },
   fechar() { delegada = false; if (atual.estado === 'pronto') abrirTela(); },
   sessaoAtiva: () => atual.estado === 'pronto' && window.cadernoPodeAbrirJulia(),
-  ler: (prova, signal) => window.cadernoLerJulia(prova, signal),
+  ler: signal => window.cadernoLerJulia(signal),
   sair: () => window.cadernoSairPreview(),
 });
 window.cadernoAbrirJulia = () => perfis.abrir(rotaInicial().split('?')[0]);

@@ -1,15 +1,12 @@
 export const PILOTO_PERFIS = 'https://piloto-open-finance-gastos.portal-remoto-lucas.workers.dev/';
 const ESTADOS = {
-  preparar: ['Sessão do piloto necessária', 'Entre com Google e confirme o autenticador para consultar a visão da Julia.'],
-  verificando: ['Verificando o acesso', 'Aguarde a confirmação do piloto.'],
+  verificando: ['Verificando o acesso', 'Buscando as despesas que a Julia compartilhou.'],
   sem_vinculo: ['Ainda não há vínculo com Julia', 'A Julia precisa autorizar a leitura delegada para que a visão dela apareça no Caderno.'],
-  sessao_expirada: ['Sessão expirada', 'Renove sua sessão do piloto para abrir os lançamentos compartilhados.'],
+  sessao_expirada: ['Sessão expirada', 'Volte às Minhas para continuar no Caderno.'],
   revogado: ['Vínculo revogado', 'A visão da Julia foi limpa. Ela precisa conceder um novo acesso para você voltar a consultar os dados dela.'],
-  indisponivel: ['Leitura indisponível', 'O piloto está indisponível. Você pode voltar às Minhas ou tentar de novo.'],
+  indisponivel: ['Leitura indisponível', 'Você pode voltar às Minhas ou tentar de novo.'],
 };
-const HEX = /^[a-f0-9]{64}$/;
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const toHex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 
 function no(tag, texto, classe) {
   const n = document.createElement(tag);
@@ -59,28 +56,19 @@ const estilos = `
 `;
 
 export function controladorDelegado({ mostrar, fechar, ler, sessaoAtiva, sair }) {
-  let vista = null, host = null, sombra = null, estado = 'preparar', linhas = [], pagina = 'hoje', menu = false;
-  let geracao = 0, consulta = null, canal = null, renovacao = null, poll = null;
-  let verificador = null, entrada = null, passe = null, limite = 0;
+  let vista = null, host = null, sombra = null, estado = 'verificando', linhas = [], pagina = 'hoje', menu = false;
+  let consulta = null, poll = null, expiracao = null;
 
   function limparConsulta() {
     consulta?.abort();
     consulta = null;
     clearTimeout(poll);
-    clearTimeout(renovacao);
+    clearTimeout(expiracao);
     linhas = [];
     vista = null;
   }
-  function limparTudo() {
-    geracao++;
-    limparConsulta();
-    canal?.close();
-    canal = null;
-    verificador = entrada = passe = null;
-    limite = 0;
-  }
   function voltar() {
-    limparTudo();
+    limparConsulta();
     host?.remove();
     host = sombra = vista = null;
     menu = false;
@@ -151,14 +139,10 @@ export function controladorDelegado({ mostrar, fechar, ler, sessaoAtiva, sair })
       box.setAttribute('role', 'status');
       box.append(no('h2', rotulo), no('p', descricao));
       const acoes = no('div', null, 'acoes');
-      if (entrada) {
-        const autorizar = linkPiloto('Confirmar sessão no piloto', entrada);
-        autorizar.className = 'botao primario';
-        acoes.append(autorizar);
-      } else if (['sessao_expirada', 'indisponivel'].includes(estado)) {
-        const renovar = no('button', 'Renovar sessão', 'primario');
-        renovar.onclick = () => void preparar();
-        acoes.append(renovar);
+      if (estado === 'indisponivel') {
+        const tentar = no('button', 'Tentar de novo', 'primario');
+        tentar.onclick = () => void conferir(true);
+        acoes.append(tentar);
       }
       const voltarMinhas = no('button', 'Voltar às Minhas');
       voltarMinhas.onclick = voltar;
@@ -176,75 +160,40 @@ export function controladorDelegado({ mostrar, fechar, ler, sessaoAtiva, sair })
   }
 
   function falhar(novoEstado) {
-    limparTudo();
+    limparConsulta();
     estado = novoEstado;
     atualizarVista();
   }
 
-  async function conferir({ ocultar = false } = {}) {
-    if (!passe || !sessaoAtiva() || document.hidden) return;
+  async function conferir(ocultar = false) {
+    if (!host || !sessaoAtiva() || document.hidden) return;
     consulta?.abort();
     clearTimeout(poll);
     const atual = new AbortController();
     consulta = atual;
-    const revisao = geracao;
     if (ocultar) {
       linhas = [];
       estado = 'verificando';
       atualizarVista();
     }
     try {
-      const result = await ler({ passe, verificador }, atual.signal);
-      if (geracao !== revisao || consulta !== atual || atual.signal.aborted) return;
+      const result = await ler(atual.signal);
+      if (consulta !== atual || atual.signal.aborted) return;
       if (!sessaoAtiva()) return falhar('sessao_expirada');
       if (result?.estado !== 'ativo') return falhar(Object.hasOwn(ESTADOS, result?.estado) ? result.estado : 'indisponivel');
-      limite = Date.parse(result.expira);
-      if (!(limite > Date.now()) || !Array.isArray(result.linhas)) return falhar('sessao_expirada');
+      const limite = Date.parse(result.expira);
+      if (!(limite > Date.now()) || !Array.isArray(result.linhas)) return falhar('revogado');
       linhas = result.linhas;
-      const mudou = estado !== 'ativo' || vista !== JSON.stringify(linhas);
-      vista = JSON.stringify(linhas);
+      const novasLinhas = JSON.stringify(linhas);
+      const mudou = estado !== 'ativo' || vista !== novasLinhas;
+      vista = novasLinhas;
       estado = 'ativo';
       if (mudou) atualizarVista();
-      clearTimeout(renovacao);
-      renovacao = setTimeout(() => falhar('sessao_expirada'), Math.max(0, limite - Date.now()));
+      clearTimeout(expiracao);
+      expiracao = setTimeout(() => falhar('revogado'), Math.min(2_147_483_647, limite - Date.now()));
       poll = setTimeout(conferir, 5000);
     } catch {
-      if (geracao === revisao && consulta === atual && !atual.signal.aborted) falhar('indisponivel');
-    }
-  }
-
-  async function preparar() {
-    limparTudo();
-    const revisao = geracao;
-    estado = 'preparar';
-    atualizarVista();
-    try {
-      const chave = toHex(crypto.getRandomValues(new Uint8Array(32)));
-      const desafio = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chave))));
-      if (revisao !== geracao || !sessaoAtiva()) return;
-      verificador = chave;
-      canal = new BroadcastChannel('caderno-piloto:' + desafio);
-      canal.onmessage = evento => {
-        const retorno = evento.data;
-        if (revisao !== geracao || !sessaoAtiva() || retorno?.tipo !== 'retorno') return;
-        canal.postMessage('confirmado');
-        canal.close();
-        canal = null;
-        entrada = null;
-        if (!['ativo','sem_vinculo','sessao_expirada','revogado','indisponivel'].includes(retorno.estado)) return falhar('indisponivel');
-        if (retorno.estado !== 'ativo' || !HEX.test(retorno.passe)) {
-          falhar(Object.hasOwn(ESTADOS, retorno.estado) ? retorno.estado : 'indisponivel');
-          return;
-        }
-        passe = retorno.passe;
-        void conferir({ ocultar: true });
-      };
-      const url = new URL(PILOTO_PERFIS);
-      url.searchParams.set('caderno', desafio);
-      entrada = url.href;
-      atualizarVista();
-    } catch {
-      if (revisao === geracao) falhar('indisponivel');
+      if (consulta === atual && !atual.signal.aborted) falhar('indisponivel');
     }
   }
 
@@ -256,23 +205,24 @@ export function controladorDelegado({ mostrar, fechar, ler, sessaoAtiva, sair })
       host = no('div');
       sombra = host.attachShadow({ mode: 'open' });
       document.body.append(host);
-      void preparar();
+      estado = 'verificando';
+      atualizarVista();
+      void conferir();
       sombra.querySelector('h1')?.focus();
     },
     encerrar() {
-      limparTudo();
+      limparConsulta();
       host?.remove();
       host = sombra = vista = null;
       menu = false;
     },
     visibilidade() {
-      if (!host || !passe) return;
+      if (!host) return;
       if (document.hidden) {
         limparConsulta();
         estado = 'verificando';
         atualizarVista();
-      } else if (limite && limite <= Date.now()) falhar('sessao_expirada');
-      else void conferir({ ocultar: true });
+      } else void conferir(true);
     },
   };
 }

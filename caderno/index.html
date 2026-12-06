@@ -4579,22 +4579,18 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenuPerfil();}
   window.cadernoCaixaEscopoAtivo = escopoAtivo;
   window.cadernoPerfil = () => escopoAtivo() ? perfil : null;
   window.cadernoPodeAbrirJulia = () => escopoAtivo() && perfil === 'Lucas' && respostaCaderno.perfilDelegado;
-  window.cadernoLerJulia = async (prova, signal) => {
+  window.cadernoLerJulia = async (signal) => {
     if (!window.cadernoPodeAbrirJulia()) return { estado: 'sessao_expirada' };
     const t = idToken;
     const resposta = await fetch(PAINEL_API + '/perfil-delegado', {
-      method: 'POST', cache: 'no-store', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
-      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify(prova),
+      method: 'GET', cache: 'no-store', credentials: 'omit',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+      headers: { Authorization: 'Bearer ' + t },
     });
-    if (idToken !== t || !window.cadernoPodeAbrirJulia()) return { estado: 'sessao_expirada' };
-    if (resposta.status === 401) {
-      erroDaApi(resposta, {});
-      idToken = null;
-      mostrarTelaDeEntrada();
+    if (idToken !== t || !window.cadernoPodeAbrirJulia() || [401, 403].includes(resposta.status)) {
       return { estado: 'sessao_expirada' };
     }
-    if (!resposta.ok) return { estado: resposta.status === 403 ? 'sessao_expirada' : 'indisponivel' };
+    if (!resposta.ok) return { estado: 'indisponivel' };
     return resposta.json();
   };
   // O e-mail da própria sessão, para "entrou como …" no menu de conta.
@@ -4871,5 +4867,5 @@ window.cadernoInvestimentos=()=>{if(!window.cadernoCaixaEscopoAtivo())return nul
 window.cadernoExtrato=f=>{if(!window.cadernoCaixaEscopoAtivo())return null;periodoFiltro=f.periodo==='fatura'?'fatura':'mes';direcaoFiltro=['Débito','Crédito'].includes(f.direcao)?f.direcao:'';const sel=document.getElementById('cartao-sel');sel.value=[...sel.options].some(o=>o.value===f.conta)?f.conta:'';document.getElementById('trans-search').value=f.busca||'';renderTransacoes();const s=window.__CADERNO_EXTRATO__;return{escopo:'pessoa',perfil,mes:{...mesAtual},...s,txs:s.txs.map(r=>({...r,rotulo:rotuloCat(r.cat)})),contas:[...new Set(getMovimentosDisplay().filter(r=>periodoFiltro==='fatura'?r.fatura===s.ms:r.mes===s.ms).map(r=>r.banco))].filter(b=>b&&b!=='—').sort((a,b)=>a.localeCompare(b,'pt-BR')),incompleto:ledgerIncompletoPorPerfil[perfil]===true};};
 window.cadernoHoje=()=>{if(!window.cadernoCaixaEscopoAtivo())return null;const s=window.cadernoCaixaAtual();const ms=mesStr(mesAtual.m,mesAtual.y);const contas=new Map();for(const r of getMovimentosDisplay())if(r.produto==='conta'&&r.mes===ms&&r.banco&&r.banco!=='—')contas.set(r.banco+'|conta',{banco:r.banco,produto:'conta'});return{escopo:'pessoa',perfil,mes:{...mesAtual},ultimos:s.ultimos,saldosBrutos:(window.__CADERNO_SALDOS_BRUTOS__||[]).map(r=>({...r})),contasLedger:[...contas.values()],emAberto:[...(bancosEmAberto[perfil+'|'+ms]||[])],incompleto:ledgerIncompletoPorPerfil[perfil]===true};};
 window.cadernoReler=async()=>{if(!window.cadernoCaixaEscopoAtivo())return false;const area=document.getElementById('reemb-alert-area');area.innerHTML='';await atualizarDados();return !/Não foi possível atualizar/.test(area.textContent);};
-</script><script type="module" src="./shell-producao.mjs"></script></body>
+</script><script type="module" src="./shell-producao.mjs?v=20261206-perfil"></script></body>
 </html>
