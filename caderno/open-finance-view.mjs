@@ -37,6 +37,13 @@ const ESTILO_RES_CEL = {
 // Resumo do estado 3/4: partes com zero somem; "já estavam no caderno" junta o
 // que casou com o histórico agora e o que já estava ligado de antes.
 export function resumoSincronizacao(r) {
+  if (r.politica && r.recibo_id) {
+    const total = Number(r.pares) || 0;
+    const aviso = r.projecao?.estado === 'abertura_pendente'
+      ? ' A projeção anterior segue em uso. Falta comprovar a abertura.' : '';
+    return { novo: total>0, fila: true,
+      texto: plural(total, 'par vinculado', 'pares vinculados') + ' · Recibo ' + r.recibo_id + '.' + aviso };
+  }
   if(r.modo==='coleta' || r.financeiro_bloqueado) return {novo:false,texto:'Dados coletados. A conciliação financeira tem pendências para revisão e aprovação.'};
   if (r.projecao?.estado === 'erro') return { novo: false, texto: 'Dados coletados. A atualização financeira não foi aplicada e a projeção manteve a base anterior.' };
   const novos = Number(r.novos) || 0, ajust = Number(r.ajustados) || 0, saldos = Number(r.saldos) || 0;
@@ -101,7 +108,7 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
   // nova desta sessão tem precedência sobre a execução persistida anterior.
   const persistido = ultima?.resultado;
   const pendente = v => v?.modo === 'coleta' || v?.modo === 'pendente_revisao' || v?.financeiro_bloqueado === true;
-  const resultado = r || (pendente(persistido) ? persistido : null);
+  const resultado = r || (pendente(persistido) || persistido?.politica ? persistido : null);
 
   // ── Resultado da sessão ou aviso persistido de pendência ────────────────
   let res = null;
@@ -109,18 +116,18 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
   else if (resultado && !sinc) {
     const h = hora(data(resultado.executado_em) || executado || agora), s = resumoSincronizacao(resultado);
     const pendencias = resultado.modo === 'automatico' ? Number(resultado.linhas_pendentes) || 0 : 0;
-    const aviso = pendente(resultado) || pendencias > 0 || conns.some(c => c.status !== 'ok' ||
+    const aviso = pendente(resultado) || resultado.projecao?.estado === 'abertura_pendente' || pendencias > 0 || conns.some(c => c.status !== 'ok' ||
       ['proxy_cache', 'limite_frequencia', 'manual_indisponivel', 'em_curso', 'erro'].includes(c.atualizacao));
     const completa = resultado.coletado === true && (resultado.aplicado === true || resultado.modo === 'sem_alteracoes') &&
       !pendente(resultado) &&
       resultado.projecao?.estado === 'concluida' && Boolean(resultado.projecao.versao);
     const falhaProjecao = resultado.projecao?.estado === 'erro';
     const titulo = completa ? 'Atualização concluída às ' + h + '.'
-      : r ? 'Leitura local concluída às ' + h + '.' : 'Conciliação financeira pendente.';
+      : r || resultado.politica ? 'Leitura local concluída às ' + h + '.' : 'Conciliação financeira pendente.';
     res = { tipo: falhaProjecao && !pendente(resultado) ? 'erro' : aviso ? 'aviso' : 'ok', titulo,
       texto: s.texto + (completa ? ' Projeção recalculada.' : '') +
         (pendencias ? ' ' + plural(pendencias, 'pendência segue', 'pendências seguem') + ' em revisão.' : ''),
-      link: s.novo };
+      link: s.fila ? 'fila' : s.novo };
   }
 
   const textoConexao = (c, prefixo) => {
@@ -160,7 +167,7 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
       const [b, resto] = [div.querySelector('b'), div.querySelector('b').nextSibling];
       b.textContent = res.titulo; resto.textContent = ' ' + res.texto;
       const lk = div.querySelector('sc-if');
-      if (res.link) { lk.replaceWith(...lk.childNodes); const a = div.querySelector('a'); a.href = './extrato.html'; a.style.color = 'inherit'; } else lk.remove();
+      if (res.link) { lk.replaceWith(...lk.childNodes); const a = div.querySelector('a'); a.href = res.link === 'fila' ? './conciliacao.html' : './extrato.html'; if (res.link === 'fila') a.textContent = 'A conferir'; a.style.color = 'inherit'; } else lk.remove();
       caixa.replaceWith(...caixa.childNodes);
     } else caixa.remove();
     if (sinc) barra.replaceWith(...barra.childNodes); else barra.remove();
@@ -202,7 +209,7 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
     div.style.cssText = 'padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.45; ' + ESTILO_RES_CEL[res.tipo];
     const b = document.createElement('b'); b.style.fontWeight = '600'; b.textContent = res.titulo;
     div.append(b, ' ' + res.texto);
-    if (res.link) { const a = document.createElement('a'); a.href = './extrato.html'; a.style.cssText = 'font-size: 14px; white-space: nowrap; color: inherit'; a.textContent = 'ver no extrato'; div.append(' ', a); }
+    if (res.link) { const a = document.createElement('a'); a.href = res.link === 'fila' ? './conciliacao.html' : './extrato.html'; a.style.cssText = 'font-size: 14px; white-space: nowrap; color: inherit'; a.textContent = res.link === 'fila' ? 'A conferir' : 'ver no extrato'; div.append(' ', a); }
     sec.insertBefore(div, botao);
   }
   if (sinc) {

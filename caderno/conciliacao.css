@@ -1,0 +1,40 @@
+.conciliacao { color:#16171a; font: 14px/1.5 Geist, system-ui, sans-serif; }
+.conciliacao * { box-sizing:border-box; }
+body:has(#conciliacao-app) { margin:0; background:#f4f3ef; }
+#conciliacao-app { max-width:1150px; margin:auto; padding:26px clamp(13px,3vw,34px); }
+.conciliacao h1,.conciliacao h2,.conciliacao h3,.conciliacao p { margin:0; }
+.conciliacao h1 { font-size:32px; line-height:1.1; letter-spacing:-.025em; }
+.conciliacao h2 { font-size:19px; }
+.conciliacao h3 { font-size:16px; }
+.conciliacao a { color:#322155; }
+.conciliacao nav,.conciliacao-acoes { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.conciliacao nav { margin:14px 0; }
+.conciliacao button,.conciliacao .acao {
+  display:inline-flex; align-items:center; justify-content:center; padding:8px 12px; min-height:44px;
+  border-radius:8px; border:1px solid #a9a497; background:#fff; color:#16171a;
+  font:600 14px/1.3 Geist,system-ui,sans-serif; cursor:pointer; text-decoration:none;
+}
+.conciliacao button:disabled { opacity:.62; cursor:default; }
+.conciliacao nav [aria-current=page],.conciliacao .primario { background:#c8f04a; border-color:#8fa82f; }
+.conciliacao :is(button,a,input,summary):focus-visible { outline:3px solid #4336a9; outline-offset:2px; }
+.conciliacao-card { display:grid; gap:10px; border:1px solid #dad6cd; border-radius:12px; padding:13px 15px; background:#fff; }
+.conciliacao-rodada { margin:0 0 12px; background:#f7f9ed; }
+.conciliacao-topo,.conciliacao-par-topo { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.conciliacao-grade { display:grid; gap:12px; margin-top:12px; grid-template-columns:minmax(0,1fr) 255px; align-items:start; }
+.conciliacao-lista { display:grid; gap:12px; }
+.conciliacao-pares { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.conciliacao-lado { display:grid; gap:3px; padding:9px; background:#f5f4ef; border-radius:8px; overflow-wrap:anywhere; }
+.conciliacao-meta { color:#535761; font-size:13px; }
+.conciliacao-motivo { display:inline-block; color:#5b3b0b; background:#f9edcc; padding:2px 6px; border-radius:5px; }
+.conciliacao-nota { color:#285e1d; background:#eaf3d3; padding:2px 8px; border-radius:5px; font-weight:700; }
+.conciliacao-erro { color:#8e2f1e; min-height:1.5em; }
+.conciliacao-recibo { font-family:Geist Mono,monospace; }
+.conciliacao details li { padding-block:3px; }
+.conciliacao-dialog { width:min(92vw,520px); border:1px solid #a9a497; border-radius:12px; padding:18px; }
+.conciliacao-dialog::backdrop { background:#18191a62; }
+.conciliacao-dialog h2,.conciliacao-dialog p { margin:0 0 12px; }
+@media (max-width:740px) {
+  .conciliacao-grade { grid-template-columns:minmax(0,1fr); }
+  .conciliacao h1 { font-size:27px; }
+  #conciliacao-app { padding-bottom:75px; }
+}

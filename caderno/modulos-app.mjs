@@ -246,10 +246,13 @@ function render() {
   const style = document.createElement('style');
   style.textContent = 'button,select,input,nav a{font:inherit;color:inherit}button:focus-visible,[role=button]:focus-visible,[role=link]:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #16171A;outline-offset:2px}.mais-voltar:focus-visible{outline:3px solid #2451B8;outline-offset:-2px}[data-operacao]{cursor:pointer;width:100%;text-align:left;font:inherit}h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,[role=heading][tabindex="-1"]:focus{outline:none}';
   window.cadernoIdentidade(view, pessoaSessao, mob);
-  host.replaceChildren(style, view);
+  const estiloConciliacao = document.createElement('link');
+  estiloConciliacao.rel = 'stylesheet';
+  estiloConciliacao.href = './conciliacao.css';
+  host.replaceChildren(style, estiloConciliacao, view);
   if (abrirCompraInicial && acoesExtrato.compra) {
     abrirCompraInicial = false;
-    abrirCompra(host.querySelector('[data-compra]'));
+    abrirCompra(host.querySelector('[data-compra]'), null, window.parent.cadernoConsumirRascunhoCompra?.());
   }
   // Rolagem do D010: resultado mudou → topo com o resumo visível; senão fica onde estava.
   if (modulo === 'D009' && mob && !operacao) {

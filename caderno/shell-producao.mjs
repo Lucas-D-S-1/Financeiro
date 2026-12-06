@@ -14,7 +14,7 @@ import { controladorDelegado } from './perfil-delegado.mjs?v=20261206-perfil';
 
 const parse = s => new DOMParser().parseFromString(s, 'text/html').querySelector('x-dc > div');
 const clone = n => document.importNode(n, true);
-const MODULOS = ['hoje', 'extrato', 'caixa', 'calendario', 'projecao', 'investimentos', 'mensal'];
+const MODULOS = ['hoje', 'extrato', 'caixa', 'calendario', 'projecao', 'investimentos', 'mensal', 'conciliacao'];
 const IDENTIDADE = { Lucas: 'background: #C8F04A; box-shadow: 0 0 0 1px #8FB31C', Julia: 'background: #2FB79B' };
 
 const hostEntrada = document.createElement('div');
@@ -27,7 +27,7 @@ botaoGoogle.slot = 'google';
 hostEntrada.append(botaoGoogle);
 document.body.append(hostEntrada);
 
-let delegada = false;
+let delegada = false, rascunhoCompra = null;
 let tela = null, atual = { estado: 'entrada' }, relogio = null;
 
 function rotaInicial() {
@@ -57,13 +57,29 @@ function fecharTela() {
   tela.remove(); tela = null;
 }
 const perfis = controladorDelegado({
-  mostrar() { delegada = true; fecharTela(); },
+  mostrar() { delegada = true; rascunhoCompra = null; fecharTela(); },
   fechar() { delegada = false; if (atual.estado === 'pronto') abrirTela(); },
   sessaoAtiva: () => atual.estado === 'pronto' && window.cadernoPodeAbrirJulia(),
   ler: signal => window.cadernoLerJulia(signal),
   sair: () => window.cadernoSairPreview(),
 });
 window.cadernoAbrirJulia = () => perfis.abrir(rotaInicial().split('?')[0]);
+window.cadernoRascunhoCompra = par => {
+  if (atual.estado !== 'pronto' || delegada || window.cadernoPerfil() !== 'Lucas' ||
+      !tela || par?.motivo !== 'sem_par' || par.banco?.estado !== 'POSTED') return;
+  rascunhoCompra = { ...par.banco, mes_caixa: par.mes_caixa };
+  tela.src = './hoje.html?compras=1';
+};
+window.cadernoConsumirRascunhoCompra = () => {
+  const r = janelaRascunho() ? rascunhoCompra : null;
+  rascunhoCompra = null;
+  return r;
+};
+function janelaRascunho() {
+  return atual.estado === 'pronto' && !delegada && window.cadernoPerfil() === 'Lucas' &&
+    tela?.contentWindow?.location.pathname.endsWith('/hoje.html');
+}
+
 document.addEventListener('visibilitychange', perfis.visibilidade);
 window.addEventListener('pagehide', () => { perfis.encerrar(); delegada = false; });
 window.addEventListener('pageshow', () => { if (atual.estado === 'pronto') abrirTela(); });
@@ -71,7 +87,7 @@ window.addEventListener('pageshow', () => { if (atual.estado === 'pronto') abrir
 // O motor avisa os módulos por eventos na própria janela; o iframe ouve na dele.
 for (const nome of ['caderno-categorias', 'caderno-invalidar-sessao']) {
   window.addEventListener(nome, () => {
-    if (nome === 'caderno-invalidar-sessao') { perfis.encerrar(); delegada = false; fecharTela(); return; }
+    if (nome === 'caderno-invalidar-sessao') { perfis.encerrar(); delegada = false; rascunhoCompra = null; fecharTela(); return; }
     try { const w = tela?.contentWindow; if (w && w.location.origin === location.origin) w.dispatchEvent(new w.CustomEvent(nome)); } catch { }
   });
 }
@@ -163,7 +179,7 @@ function montar() {
 
 function render() {
   if (atual.estado === 'pronto') { clearTimeout(relogio); sombra.replaceChildren(); hostEntrada.hidden = true; abrirTela(); return; }
-  perfis.encerrar(); delegada = false; fecharTela(); hostEntrada.hidden = false;
+  perfis.encerrar(); delegada = false; rascunhoCompra = null; fecharTela(); hostEntrada.hidden = false;
   const { p, foco } = montar();
   const style = document.createElement('style');
   style.textContent = 'button{font:inherit;color:inherit}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #2451B8;outline-offset:2px}h1[tabindex="-1"]:focus{outline:none}';

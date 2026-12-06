@@ -1,3 +1,4 @@
+import { cardRodada } from './conciliacao-app.mjs';
 import { saldosColetaView } from './saldos-view.mjs';
 import { lerSaldosInformados } from './saldos.mjs';
 import { faixaOpenFinance, sinaisOpenFinance, avisoProjecao } from './open-finance-view.mjs';
@@ -165,6 +166,9 @@ export function hojeView(fontes, h, saldos, modelo, agora, mob, estado = {}, aco
     if (estado.relerFalhou) { const f = clone(bloco('reler')); f.querySelector('button').onclick = acoes.reler; main.insertBefore(f, grade); }
     // D-027: faixa entre o cabeçalho e a grade; o aviso do Reler vem antes dela.
     if (of) main.insertBefore(faixaOpenFinance(fontes, of, false, acoes), grade);
+    if (of && window.parent !== window && typeof window.parent.cadernoConciliacao === 'function') {
+      main.insertBefore(cardRodada(), grade);
+    }
     const prox = proximosDias(modelo, agora);
     if (modelo) {
       const [hP, mP] = secProx.children; const notaP = secProx.lastElementChild; notaP.textContent = 'Eventos da análise diária, um por linha, na ordem da data.';
@@ -194,6 +198,9 @@ export function hojeView(fontes, h, saldos, modelo, agora, mob, estado = {}, aco
   if (sincronizando) { reler.disabled = true; reler.style.cssText += '; background: #ECEAE4; color: #5D6068; border-color: #DDDAD2; cursor: not-allowed'; }
   // D-027: cartão depois do bloco da projeção e antes de "Reler a base".
   if (of) corpo.insertBefore(faixaOpenFinance(fontes, of, true, acoes), reler);
+  if (of && window.parent !== window && typeof window.parent.cadernoConciliacao === 'function') {
+    corpo.insertBefore(cardRodada(), reler);
+  }
   if (avisoOf && proj) blocoProj.children[0].textContent = blocoProj.children[0].textContent.replace(/\.?\s*$/, '. ') + avisoOf;
   if (estado.relerFalhou) corpo.insertBefore(falhaReler(), reler);
   for (const n of corpo.children) n.style.flexShrink = '0';

@@ -65,7 +65,7 @@ function numero(texto) {
 }
 
 let aberto;
-export function abrirCompra(gatilho, reciboId) {
+export function abrirCompra(gatilho, reciboId, rascunho) {
   if (!api() || aberto) return;
   const dialogo = document.createElement('dialog');
   dialogo.className = 'compra-painel';
@@ -289,7 +289,21 @@ export function abrirCompra(gatilho, reciboId) {
         if (!interrompido()) mudar('recibo');
       } else {
         opcoes = await rpc();
-        if (!interrompido()) mudar('captura');
+        if (interrompido()) return;
+        if (rascunho) {
+          preencher({
+            data: rascunho.dia, produto: rascunho.produto, centavos: Math.round(Math.abs(rascunho.valor) * 100),
+            parcela_atual: rascunho.parcela, parcela_total: rascunho.parcelas,
+          }, (rascunho.descricao || '').slice(0, 80));
+          const ir = (opcoes.meios || []).find(m => m.produto === rascunho.produto &&
+            m.banco.normalize('NFD').replace(/\p{Diacritic}/gu,'') === rascunho.banco);
+          if (ir) dados.meio = JSON.stringify([ir.banco, ir.produto]);
+          if (/^\d{2}\/\d{4}$/.test(rascunho.mes_caixa || '')) {
+            const [mes, ano] = rascunho.mes_caixa.split('/');
+            dados.caixa = ano + '-' + mes;
+          }
+          mudar('campos');
+        } else mudar('captura');
       }
     }, reciboId ? 'Buscando recibo…' : 'Carregando o formulário…');
   }

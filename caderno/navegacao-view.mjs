@@ -3,6 +3,16 @@ import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 // D011 / D001 v2: apenas fontes aprovadas; este controlador usa identidade de fixture.
 const parse=s=>new DOMParser().parseFromString(s,'text/html').querySelector('x-dc > div');
 const clone=n=>document.importNode(n,true);
+function linkConferencia() {
+ const a=document.createElement('a');
+ a.href='./conciliacao.html';a.textContent='A conferir';
+ a.style.cssText='display:flex;align-items:center;padding:8px 10px;min-height:44px;color:#35275b';
+ return a;
+}
+function temConciliacao() {
+ return window.parent!==window && typeof window.parent.cadernoConciliacao==='function' &&
+  window.parent.cadernoPerfil?.()==='Lucas';
+}
 export function maisView(fontes,acoes){
  const root=clone(parse(fontes.D011_Mais_Celular).children[0]);root.style.width='100%';root.style.height='100vh';root.style.fontFamily='Geist,system-ui,sans-serif';root.style.color='#16171A';
  const body=root.children[1];body.style.overflowY='auto';body.style.minHeight='0';for(const n of body.children)n.style.flexShrink='0';
@@ -15,6 +25,7 @@ export function maisView(fontes,acoes){
      telegram.before(acaoCompra(acoes.compra));
    }
  }
+ if(temConciliacao())body.prepend(linkConferencia());
  const conta=root.querySelector('header button');conta.dataset.conta='topo';conta.onclick=()=>acoes.conta('topo');return root;
 }
 export function cabecalhoMais(fontes,root,acoes){
@@ -33,6 +44,7 @@ export function barraIndividual(fontes,ativo,acoes,pessoa=window.cadernoPerfil?.
      nav.querySelector('#nav-lancar')?.remove();
    }
  }
+ if(temConciliacao())nav.querySelector('a[href="./extrato.html"]')?.after(linkConferencia());
  if(pessoa==='Julia'){nav.querySelector('button[aria-haspopup]').replaceWith(clone(parse(fontes.D016_Julia_Desktop).querySelector('nav button[aria-haspopup]')));for(const s of nav.querySelectorAll('span'))if(s.textContent==='Com a Julia')s.textContent='Com o Lucas';}const conta=nav.querySelector('button[aria-haspopup]');conta.dataset.conta='topo';conta.onclick=()=>acoes.conta('topo');nav.style.position='relative';return nav;
 }
 export function menuConta(fontes,mob,acoes,pessoa='Lucas'){
