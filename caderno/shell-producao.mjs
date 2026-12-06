@@ -10,6 +10,7 @@
 // duas telas (D-025). O estado 0 (bloqueio seguro) é o cartão do
 // D001_Estados_v2, sem mudança.
 import fontes from './fontes-complementos.mjs';
+import { controladorDelegado } from './perfil-delegado.mjs';
 
 const parse = s => new DOMParser().parseFromString(s, 'text/html').querySelector('x-dc > div');
 const clone = n => document.importNode(n, true);
@@ -26,6 +27,7 @@ botaoGoogle.slot = 'google';
 hostEntrada.append(botaoGoogle);
 document.body.append(hostEntrada);
 
+let delegada = false;
 let tela = null, atual = { estado: 'entrada' }, relogio = null;
 
 function rotaInicial() {
@@ -33,7 +35,7 @@ function rotaInicial() {
   return MODULOS.includes(r) ? location.hash.slice(1).replace(/^([a-z]+)(\.html)?/, '$1.html') : 'hoje.html';
 }
 function abrirTela() {
-  if (tela) return;
+  if (tela || delegada) return;
   tela = document.createElement('iframe');
   tela.id = 'tela';
   tela.title = 'Caderno de caixa';
@@ -53,10 +55,22 @@ function fecharTela() {
   if (!tela) return;
   tela.remove(); tela = null;
 }
+const perfis = controladorDelegado({
+  mostrar() { delegada = true; fecharTela(); },
+  fechar() { delegada = false; if (atual.estado === 'pronto') abrirTela(); },
+  sessaoAtiva: () => atual.estado === 'pronto' && window.cadernoPodeAbrirJulia(),
+  ler: (prova, signal) => window.cadernoLerJulia(prova, signal),
+  sair: () => window.cadernoSairPreview(),
+});
+window.cadernoAbrirJulia = () => perfis.abrir(rotaInicial().split('?')[0]);
+document.addEventListener('visibilitychange', perfis.visibilidade);
+window.addEventListener('pagehide', () => { perfis.encerrar(); delegada = false; });
+window.addEventListener('pageshow', () => { if (atual.estado === 'pronto') abrirTela(); });
+
 // O motor avisa os módulos por eventos na própria janela; o iframe ouve na dele.
 for (const nome of ['caderno-categorias', 'caderno-invalidar-sessao']) {
   window.addEventListener(nome, () => {
-    if (nome === 'caderno-invalidar-sessao') { fecharTela(); return; }
+    if (nome === 'caderno-invalidar-sessao') { perfis.encerrar(); delegada = false; fecharTela(); return; }
     try { const w = tela?.contentWindow; if (w && w.location.origin === location.origin) w.dispatchEvent(new w.CustomEvent(nome)); } catch { }
   });
 }
@@ -148,7 +162,7 @@ function montar() {
 
 function render() {
   if (atual.estado === 'pronto') { clearTimeout(relogio); sombra.replaceChildren(); hostEntrada.hidden = true; abrirTela(); return; }
-  fecharTela(); hostEntrada.hidden = false;
+  perfis.encerrar(); delegada = false; fecharTela(); hostEntrada.hidden = false;
   const { p, foco } = montar();
   const style = document.createElement('style');
   style.textContent = 'button{font:inherit;color:inherit}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #2451B8;outline-offset:2px}h1[tabindex="-1"]:focus{outline:none}';

@@ -1,3 +1,4 @@
+import { seloPerfil } from './perfil-delegado.mjs';
 import './producao-estados.mjs';
 import {maisView,cabecalhoMais,barraIndividual,menuConta,saiuView,barraCelular} from './navegacao-view.mjs';
 import {acertoView} from './acerto-view.mjs';
@@ -59,6 +60,9 @@ function render(){
   for(const n of view.querySelectorAll('nav span')){const label=n.textContent.trim();if(['Calendário','Categorias','Hoje','Extrato','Projeção','Casal e acerto'].includes(label)){const url={Hoje:'./hoje.html',Extrato:'./extrato.html',Calendário:'./calendario.html',Categorias:'./caixa.html',Projeção:'./projecao.html'}[label];n.setAttribute('role','link');if(url){n.tabIndex=0;n.onclick=()=>location.href=url;n.onkeydown=e=>{if(e.key==='Enter')location.href=url;};}else{n.setAttribute('aria-disabled','true');n.title='Indisponível: a área compartilhada ainda não existe na base';}}}
   for(const n of view.querySelectorAll('nav span'))if(n.textContent.trim()==='Mais'){n.setAttribute('role','link');n.tabIndex=0;n.onclick=abrirMais;n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();abrirMais();}};}
   for(const b of view.querySelectorAll('header button[aria-haspopup=menu],nav button[aria-haspopup=menu]'))if(!b.dataset.conta){b.dataset.conta='topo';b.onclick=()=>abrirConta('topo');}
+  if(window.parent!==window && typeof window.parent.cadernoAbrirJulia==='function' && !operacao){
+    view.querySelector('h1,header [role=heading][aria-level="1"]')?.append(seloPerfil('Minhas',pessoa==='Julia'));
+  }
   if(menuAberto){const menu=menuConta(fontes,mob,{fechar:fecharConta,sair:sairPreview},pessoa);if(mob){for(const n of view.children)n.inert=true;view.append(menu);}else view.querySelector('nav')?.append(menu);for(const b of view.querySelectorAll('[data-conta]'))b.setAttribute('aria-expanded','true');}
   window.cadernoIdentidade(view,pessoa,mob);host.replaceChildren(style,view);if(maisAberto&&!caso&&(manterDestino||origemMais0)){const n=host.querySelector('[data-destino="'+(manterDestino||origemMais0)+'"]');if(n){focarTela=false;origemMais0=null;n.focus({preventScroll:true});}}if(focarDetalheInicial&&selecao)(host.querySelector('aside h2')||host.querySelector('h2'))?.focus({preventScroll:true});if(evento!==null&&(caso==='D006'||calendario))(host.querySelector('aside button')||host.querySelector('button'))?.focus({preventScroll:true});
   if(!menuAberto&&(focarTela||preservarTitulo)){const title=view.querySelector('h1,header [role=heading]')||view.querySelector('header')?.firstElementChild.lastElementChild;if(title){title.tabIndex=-1;title.focus({preventScroll:true});}focarTela=false;}

@@ -1,3 +1,4 @@
+import { instanteBrt } from './saldos.mjs';
 // D-027 (L-006): faixa "Open Finance" no Hoje — computador (`L006_Main`) e
 // cartão no celular (`D027_Celular_1`/`_2`). Clona a prancha e aplica as
 // regras de texto e estilo da resposta do designer; nada de desenho novo.
@@ -37,7 +38,7 @@ const ESTILO_RES_CEL = {
 // que casou com o histórico agora e o que já estava ligado de antes.
 export function resumoSincronizacao(r) {
   if(r.modo==='coleta' || r.financeiro_bloqueado) return {novo:false,texto:'Dados coletados. A conciliação financeira tem pendências para revisão e aprovação.'};
-  if (r.projecao?.estado === 'erro') return { novo: false, texto: 'A importação terminou. A projeção não pôde ser recalculada.' };
+  if (r.projecao?.estado === 'erro') return { novo: false, texto: 'Dados coletados. A atualização financeira não foi aplicada e a projeção manteve a base anterior.' };
   const novos = Number(r.novos) || 0, ajust = Number(r.ajustados) || 0, saldos = Number(r.saldos) || 0;
   const ja = (Number(r.casados) || 0) + (Number(r.ja_lancados) || 0);
   const partesSaldo = saldos ? [plural(saldos, 'saldo atualizado', 'saldos atualizados')] : [];
@@ -99,7 +100,7 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
   // Sucessos antigos não viram mensagem transitória novamente; uma resposta
   // nova desta sessão tem precedência sobre a execução persistida anterior.
   const persistido = ultima?.resultado;
-  const pendente = v => v?.modo === 'coleta' || v?.financeiro_bloqueado === true;
+  const pendente = v => v?.modo === 'coleta' || v?.modo === 'pendente_revisao' || v?.financeiro_bloqueado === true;
   const resultado = r || (pendente(persistido) ? persistido : null);
 
   // ── Resultado da sessão ou aviso persistido de pendência ────────────────
@@ -123,8 +124,8 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
   }
 
   const textoConexao = (c, prefixo) => {
-    const d = data(c.banco_atualizado_em);
-    return (d ? prefixo + ddmm(d) + ' ' + hora(d) : 'data do banco indisponível') + ' · ' + diagnosticoConexao(c);
+    const d = instanteBrt(c.banco_atualizado_em);
+    return (d ? prefixo + d.texto : 'data do banco indisponível') + ' · ' + diagnosticoConexao(c);
   };
 
   if (!mob) {
@@ -223,9 +224,9 @@ export function faixaOpenFinance(fontes, modelo, mob, acoes = {}) {
 // gravada disser "reconectar".
 export function sinaisOpenFinance(modelo) {
   return conexoesDe(modelo).filter(c => c.status === 'reconectar').map(c => {
-    const d = data(c.banco_atualizado_em);
+    const d = instanteBrt(c.banco_atualizado_em);
     return { tipo: 'cobertura', curto: c.banco + ' precisa reconectar', titulo: c.banco + ' precisa reconectar:',
-      texto: ' os dados do ' + c.banco + ' param em ' + (d ? ddmm(d) + ' ' + hora(d) : 'data desconhecida') + '. Reconecte no meu.pluggy.ai.' };
+      texto: ' os dados do ' + c.banco + ' param em ' + (d ? d.texto : 'data desconhecida') + '. Reconecte no meu.pluggy.ai.' };
   });
 }
 

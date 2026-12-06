@@ -10,6 +10,7 @@ import { hojeView } from './hoje-view.mjs';
 import { extratoView } from './extrato-view.mjs';
 import { investimentosView } from './investimentos-view.mjs';
 import { barraIndividual, menuConta, saiuView } from './navegacao-view.mjs';
+import { seloPerfil } from './perfil-delegado.mjs';
 
 const casoCobertura=await window.cadernoExtratoEnvelope();
 const pessoaSessao=window.cadernoPerfil();
@@ -100,7 +101,7 @@ async function sincronizar() {
 function focarSinc() { host.querySelector('section[aria-label="Open Finance"] button')?.focus({ preventScroll: true }); }
 function modeloOpenFinance() {
   const of = window.cadernoOpenFinance?.();
-  return of ? { ultima: of.ultima ?? null, ...sinc } : null;
+  return of ? { ultima: of.ultima ?? null, saldos: of.saldos ?? null, ...sinc } : null;
 }
 
 function ligarNavegacao(view, mob) {
@@ -117,8 +118,21 @@ function ligarNavegacao(view, mob) {
     n.onclick = () => { location.href = url; }; n.onkeydown = e => { if (e.key === 'Enter') location.href = url; };
   }
   const header = view.querySelector('header');
-  const conta = header?.lastElementChild;
-  if (conta) { conta.dataset.conta = 'topo'; if (conta.tagName === 'BUTTON') conta.onclick = abrirConta; }
+  let conta = header?.lastElementChild;
+  if (conta && modulo === 'D008' && conta.tagName !== 'BUTTON') {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.style.cssText = conta.style.cssText + ';min-height:44px;cursor:pointer';
+    botao.append(...conta.childNodes);
+    conta.replaceWith(botao);
+    conta = botao;
+  }
+  if (conta?.tagName === 'BUTTON') {
+    conta.dataset.conta = 'topo';
+    conta.setAttribute('aria-haspopup', 'menu');
+    conta.setAttribute('aria-label', 'Conta: ' + pessoaSessao);
+    conta.onclick = abrirConta;
+  }
   if (modulo === 'D007' && via === 'mais') { const v = header.querySelector('button'); v.className = 'mais-voltar'; v.style.removeProperty('outline'); v.style.removeProperty('outline-offset'); v.onclick = voltarMais; }
 }
 
@@ -205,6 +219,9 @@ function render() {
   view.style.fontFamily = 'Geist,system-ui,sans-serif'; view.style.color = '#16171A'; view.style.boxSizing = 'border-box';
   if (mob) { view.style.width = '100%'; view.style.height = '100vh'; view.style.display = 'flex'; view.style.flexDirection = 'column'; view.dataset.tela = view.dataset.tela || 'modulo'; }
   if (!(operacao && largura() < 600)) ligarNavegacao(view, mob);
+  if (window.parent !== window && typeof window.parent.cadernoAbrirJulia === 'function' && !operacao) {
+    titulo(view, mob)?.append(seloPerfil('Minhas', pessoaSessao === 'Julia'));
+  }
   if (menuAberto) {
     const menu = menuConta(fontes, mob, { fechar: fecharConta, sair }, pessoaSessao);
     if (mob) { for (const n of view.children) n.inert = true; view.append(menu); } else view.querySelector('nav')?.append(menu);

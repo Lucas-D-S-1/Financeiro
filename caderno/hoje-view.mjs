@@ -1,3 +1,5 @@
+import { saldosColetaView } from './saldos-view.mjs';
+import { lerSaldosInformados } from './saldos.mjs';
 import { faixaOpenFinance, sinaisOpenFinance, avisoProjecao } from './open-finance-view.mjs';
 // D008 (+ D012_Hoje): clona as fontes aprovadas. Saldos vêm de lerSaldosInformados; projeção e
 // eventos vêm da análise recebida; últimos lançamentos são a lista que o motor já montou.
@@ -83,6 +85,15 @@ export function proximosDias(modelo, agora) {
 export function hojeView(fontes, h, saldos, modelo, agora, mob, estado = {}, acoes = {}) {
   // D-027: Open Finance só para quem tem conexões (estado.of = null para a Julia).
   const of = estado.of || null;
+  const detalhes = new URLSearchParams(location.search).get('saldos') === '1';
+  const painelSaldos = saldosColetaView(of, agora, detalhes);
+  const bancoCoberto = (banco, produto) => produto === 'conta' && of.saldos.contas.some(c => c.banco === banco);
+  if (painelSaldos) {
+    saldos = lerSaldosInformados(
+      h.saldosBrutos.filter(r => !bancoCoberto(r.bank, r.product || 'conta')),
+      h.perfil, h.contasLedger.filter(c => !bancoCoberto(c.banco, c.produto)), agora,
+    );
+  }
   const proj = cardProjecao(modelo, agora), sinais = [...(of ? sinaisOpenFinance(of) : []), ...sinaisAtencao(h, saldos)];
   const avisoOf = of && proj ? avisoProjecao(of, proj.base) : null;
   const sincronizando = of?.estado === 'sincronizando';
@@ -112,6 +123,11 @@ export function hojeView(fontes, h, saldos, modelo, agora, mob, estado = {}, aco
     if (saldos.total) { const t = clone(bloco('total')); t.children[1].textContent = brl(saldos.total.valor); t.children[2].textContent = 'soma de ' + plural(saldos.total.n, 'conta', 'contas') + ' · dado mais antigo: ' + ddmm(saldos.total.maisAntiga); secSaldos.lastElementChild.replaceWith(t); }
     else if (saldos.nenhum) secSaldos.lastElementChild.replaceWith(clone(bloco('nenhum')));
     else negrito(secSaldos.lastElementChild, ...textoTotal(saldos, false));
+    if (painelSaldos) {
+      secSaldos.before(painelSaldos);
+      if (!saldos.contas.length) secSaldos.remove();
+      else secSaldos.firstElementChild.textContent = 'Saldos informados · base do Caderno';
+    }
     // Últimos lançamentos: modelos normal / com selo / previsão da prancha.
     const lista = secRecentes.children[1], [mNormal, mSelo, , mPrev] = [...lista.children];
     secRecentes.querySelector('a').href = './extrato.html';
@@ -167,6 +183,10 @@ export function hojeView(fontes, h, saldos, modelo, agora, mob, estado = {}, aco
   const linhas = [...blocoSaldos.children].slice(0, 3), totalSpan = blocoSaldos.lastElementChild;
   blocoSaldos.replaceChildren(...saldos.contas.map(c => cartaoSaldo(linhas, c, true)), totalSpan);
   totalSpan.textContent = textoTotal(saldos, true)[0];
+  if (painelSaldos) {
+    blocoSaldos.before(painelSaldos);
+    if (!saldos.contas.length) blocoSaldos.remove();
+  }
   if (proj) { blocoProj.children[0].textContent = tituloProj + (proj.outraData ? '. Pode não incluir o que aconteceu depois.' : ''); blocoProj.children[1].textContent = brl(proj.sem); if (proj.sem < 0) blocoProj.children[1].style.color = '#B3261E'; blocoProj.children[2].textContent = 'sem acerto · com acerto previsto ' + brl(proj.com); }
   else if (estado.erroAnalise) blocoProj.replaceWith(erroAnalise(true));
   else { blocoProj.children[0].textContent = modelo ? 'Projeção indisponível' : 'Sem análise diária ainda'; blocoProj.children[0].style.fontWeight = '600'; blocoProj.children[1].remove(); blocoProj.lastElementChild.textContent = modelo ? 'A análise de ' + isoDdmm(modelo.fonte.data_base) + ' não traz o saldo de ' + isoDdmm(alvo30) + '. Não é saldo zero.' : 'A previsão do fim do mês aparece quando houver análise. Não é saldo zero.'; blocoProj.style.borderStyle = 'dashed'; }

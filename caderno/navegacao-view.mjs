@@ -1,3 +1,4 @@
+import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 // D011 / D001 v2: apenas fontes aprovadas; este controlador usa identidade de fixture.
 const parse=s=>new DOMParser().parseFromString(s,'text/html').querySelector('x-dc > div');
 const clone=n=>document.importNode(n,true);
@@ -27,7 +28,50 @@ export function menuConta(fontes,mob,acoes,pessoa='Lucas'){
  else{root=clone(parse(fontes.D001_Alvo_v2).querySelector('[role=menu]'));menu=root;if(lucas){menu.firstElementChild.textContent='entrou como lucas@exemplo.com';menu.children[1].textContent='Só você vê este painel. Com a Julia você divide apenas Casal e acerto.';}}
  for(const s of menu.querySelectorAll('span'))if(/^entrou como /.test(s.textContent))s.textContent='entrou como '+(window.cadernoEmail?.()||'');
  for(const b of menu.querySelectorAll('button'))b.onclick=b.textContent==='Sair'?acoes.sair:acoes.fechar;
- root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();acoes.fechar();}if(e.key==='Tab'){const focus=[...menu.querySelectorAll('button')];const active=menu.getRootNode().activeElement;if((e.shiftKey&&active===focus[0])||(!e.shiftKey&&active===focus.at(-1))){e.preventDefault();(e.shiftKey?focus.at(-1):focus[0]).focus();}}};return root;
+ const producao = window.parent !== window && typeof window.parent.cadernoAbrirJulia === 'function';
+ if (producao) {
+   const sair = [...menu.querySelectorAll('button')].find(b => b.textContent === 'Sair');
+   const opcoes = document.createElement('div');
+   opcoes.style.cssText = 'display:grid;gap:6px;padding:9px 0';
+   const titulo = document.createElement('strong');
+   titulo.textContent = 'Escolha a visão';
+   opcoes.append(titulo);
+   const botaoPerfil = (rotulo, ajuda, acao) => {
+     const botao = document.createElement('button');
+     botao.type = 'button';
+     botao.style.cssText = 'text-align:left;color:inherit;background:#fff;border:1px solid #dad6ce;border-radius:8px;padding:8px;min-height:44px';
+     botao.textContent = rotulo;
+     const detalhe = document.createElement('small');
+     detalhe.textContent = ajuda;
+     detalhe.style.cssText = 'display:block;color:#555b67';
+     botao.append(detalhe);
+     botao.onclick = acao;
+     return botao;
+   };
+   const minhas = botaoPerfil('Minhas', 'Seu painel privado', acoes.fechar);
+   minhas.firstChild.after(seloPerfil('Visão ativa', pessoa === 'Julia'));
+   minhas.style.background = '#f3f2ee';
+   opcoes.append(minhas);
+   if (window.parent.cadernoPodeAbrirJulia()) {
+     opcoes.append(botaoPerfil('Julia', 'Leitura delegada · somente leitura', () => window.parent.cadernoAbrirJulia()));
+   }
+   const reserva = linkPiloto();
+   reserva.style.cssText = 'display:flex;align-items:center;padding:4px 8px;min-height:36px;color:#432274';
+   opcoes.append(reserva);
+   sair ? sair.before(opcoes) : menu.append(opcoes);
+ }
+ root.onkeydown = e => {
+   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); acoes.fechar(); }
+   if (e.key === 'Tab') {
+     const focus = [...menu.querySelectorAll('button, a[href]')];
+     const active = menu.getRootNode().activeElement;
+     if ((e.shiftKey && active === focus[0]) || (!e.shiftKey && active === focus.at(-1))) {
+       e.preventDefault();
+       (e.shiftKey ? focus.at(-1) : focus[0]).focus();
+     }
+   }
+ };
+ return root;
 }
 export function saiuView(fontes){
  const original=parse(fontes.D001_Estados_v2),sec=[...original.querySelectorAll('section')].find(n=>n.firstElementChild.textContent.startsWith('8 ·')),root=clone(original),card=clone(sec.children[1]);root.replaceChildren(card);root.style.width='100%';root.style.height='auto';root.style.minHeight='100vh';if(innerWidth<1200)root.style.gridTemplateColumns='minmax(0,1fr)';root.style.fontFamily='Geist,system-ui,sans-serif';root.style.color='#16171A';card.firstElementChild.setAttribute('role','heading');card.firstElementChild.setAttribute('aria-level','1');card.firstElementChild.tabIndex=-1;card.querySelector('button').disabled=true;card.querySelector('button').title='';return root;

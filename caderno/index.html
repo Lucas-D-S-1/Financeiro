@@ -4566,7 +4566,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenuPerfil();}
   buscarPainel = async function () {
     respostaCaderno = null;
     const d = comCasal(await buscarPainelOriginal());
-    respostaCaderno = { escopo: d && d.escopo, perfil: d && d.perfil, openFinance: d && d.open_finance,
+    respostaCaderno = { escopo: d && d.escopo, perfil: d && d.perfil, openFinance: d && d.open_finance, perfilDelegado: d?.perfil_delegado_disponivel === true,
       casal: !!(d && d.escopo === 'pessoa' && d.casal && d.casal.disponivel === true && d.casal.perfil !== d.perfil) };
     // Linhas brutas de saldo da própria pessoa: o leitor D008 distingue
     // ausência de zero, o que o motor (Number()||0) não faz.
@@ -4578,6 +4578,25 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenuPerfil();}
     respostaCaderno?.escopo === 'pessoa' && respostaCaderno.perfil === perfil && !!PERFIS[perfil];
   window.cadernoCaixaEscopoAtivo = escopoAtivo;
   window.cadernoPerfil = () => escopoAtivo() ? perfil : null;
+  window.cadernoPodeAbrirJulia = () => escopoAtivo() && perfil === 'Lucas' && respostaCaderno.perfilDelegado;
+  window.cadernoLerJulia = async (prova, signal) => {
+    if (!window.cadernoPodeAbrirJulia()) return { estado: 'sessao_expirada' };
+    const t = idToken;
+    const resposta = await fetch(PAINEL_API + '/perfil-delegado', {
+      method: 'POST', cache: 'no-store', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(prova),
+    });
+    if (idToken !== t || !window.cadernoPodeAbrirJulia()) return { estado: 'sessao_expirada' };
+    if (resposta.status === 401) {
+      erroDaApi(resposta, {});
+      idToken = null;
+      mostrarTelaDeEntrada();
+      return { estado: 'sessao_expirada' };
+    }
+    if (!resposta.ok) return { estado: resposta.status === 403 ? 'sessao_expirada' : 'indisponivel' };
+    return resposta.json();
+  };
   // O e-mail da própria sessão, para "entrou como …" no menu de conta.
   window.cadernoEmail = () => escopoAtivo() ? emailConectado : '';
 

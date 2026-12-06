@@ -1,5 +1,6 @@
 import { GRUPOS, chaveLocal, deslocarMes, lerMes, mesExtenso, mesValido, moeda } from './mensal.mjs';
 import { lerProjecao } from './projecao.mjs';
+import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 
 const pais = window.parent;
 const app = document.querySelector('#mensal');
@@ -127,6 +128,7 @@ function montar() {
   </div><nav class="baixo" aria-label="Navegação">${mobile}</nav>
   <dialog class="overlay" aria-labelledby="d-t"></dialog>`;
   app.querySelector('input').value = estado.busca;
+  if (typeof pais.cadernoAbrirJulia === 'function') app.querySelector('h1')?.append(seloPerfil('Minhas', modelo.perfil === 'Julia'));
   atualizarLista();
 }
 
@@ -235,11 +237,26 @@ app.addEventListener('click', e => {
   if (!alvo) return;
   if (alvo.matches('[data-repetir]')) { atualizar(); return; }
   if (alvo.matches('.fechar')) { dialog.close(); return; }
+  if (alvo.matches('[data-julia]')) { dialog.close(); pais.cadernoAbrirJulia(); return; }
+  if (alvo.matches('[data-minhas]')) { dialog.close(); return; }
   if (alvo.matches('[data-sair]')) { pais.cadernoSairPreview(); return; }
   if (alvo.matches('[data-conta]')) {
     dialogo(`<section class="painel"><div class="d-head"><h2 id="d-t">${escapar(modelo.perfil)}</h2>
       <button type="button" class="fechar" aria-label="Fechar" autofocus>${fechar}</button></div>
-      <p class="sub">${escapar(pais.cadernoEmail())}</p><button type="button" class="ver" data-sair>Sair</button></section>`);
+      <div data-perfis></div><button type="button" class="ver" data-sair>Sair</button></section>`);
+    const perfis = dialog.querySelector('[data-perfis]');
+    perfis.style.cssText = 'display:grid;gap:8px;justify-items:start;margin:0 0 12px';
+    const posto = (rotulo, atributo) => {
+      const botao = document.createElement('button');
+      botao.type = 'button'; botao.className = 'ver'; botao.textContent = rotulo;
+      botao.setAttribute(atributo, '');
+      return botao;
+    };
+    const minhas = posto('Minhas', 'data-minhas');
+    minhas.append(seloPerfil('Visão ativa', modelo.perfil === 'Julia'));
+    perfis.append(minhas);
+    if (pais.cadernoPodeAbrirJulia?.()) perfis.append(posto('Julia · somente leitura', 'data-julia'));
+    perfis.append(linkPiloto());
     return;
   }
   if (alvo.dataset.item) { dialogo(detalhe(modelo.itens.find(i => i.id === alvo.dataset.item))); return; }
