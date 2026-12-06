@@ -1,3 +1,4 @@
+import { acaoCompra, origemCaderno } from './compras-app.mjs';
 // D009 (computador) e D010 (celular/intermediário): clona as fontes aprovadas. A lista é o resultado
 // do renderTransacoes original (filtro, busca sem acento e ordem); aqui só agrupamos por dia para exibir.
 const parse = s => new DOMParser().parseFromString(s, 'text/html').querySelector('x-dc > div');
@@ -31,6 +32,16 @@ function textoVazio(s, f) {
   return 'Nenhuma movimentação ' + (s.periodo === 'fatura' ? 'com vencimento da fatura em ' : 'na competência ') + s.ms + '. Sem dados não é mês sem gastos.';
 }
 const nomeSemEstado = r => r.desc.replace(ESTADO, '');
+function ligarLinha(n, r, valor, acoes, meta) {
+  n.dataset.operacao = r.id;
+  const compra = acoes.compra && origemCaderno(r.origem);
+  n.setAttribute('aria-label', nomeSemEstado(r) + ', ' + valor + (compra ? ', ver recibo do Caderno' : ', abrir detalhe'));
+  if (compra) {
+    meta.append(' · Caderno · Ver recibo');
+    n.onclick = () => acoes.recibo(n, r.id);
+  } else n.onclick = () => acoes.operacao(r.id);
+  return compra;
+}
 const produtoTxt = p => p === 'cartao' ? 'cartão' : p;
 
 export function extratoView(fontes, s, f, largura, estado = {}, acoes = {}) {
@@ -50,10 +61,9 @@ function linhaDesktop(r, modelos, acoes, largura, aberta) {
   const credito = r.credito > 0;
   n.children[3].textContent = (credito ? '+' : '−') + 'R$ ' + num(credito ? r.credito : r.debito);
   n.children[3].style.color = credito ? mCredito.children[3].style.color || VERDE : mSimples.children[3].style.color;
-  n.dataset.operacao = r.id; n.setAttribute('aria-label', nomeSemEstado(r) + ', ' + n.children[3].textContent + ', abrir detalhe');
-  n.onclick = () => acoes.operacao(r.id);
+  const compra = ligarLinha(n, r, n.children[3].textContent, acoes, n.children[1]);
   // D017: colunas por largura; com o painel ao lado (≥1280) a lista cai para 3 colunas e banco·produto vira 2ª linha.
-  n.setAttribute('aria-expanded', String(aberta === r.id)); n.setAttribute('aria-controls', 'painel-operacao');
+  if (!compra) { n.setAttribute('aria-expanded', String(aberta === r.id)); n.setAttribute('aria-controls', 'painel-operacao'); }
   if (aberta && largura >= 1280) {
     n.style.gridTemplateColumns = 'minmax(0, 1fr) 170px 130px';
     const banco = n.children[2]; banco.remove(); const l = document.createElement('span'); l.style.cssText = 'font-size: 12px; color: #4A4D55'; l.textContent = banco.textContent; nome.append(l);
@@ -68,6 +78,7 @@ function extratoDesktop(fontes, s, f, largura, estado, acoes) {
   const main = root.querySelector('main'); main.style.height = 'auto';
   const [titulo, controles, resumo, alerta, sec1, sec2, nota] = main.children;
   const mesNome = MESES[s.mes.m - 1];
+  if (acoes.compra) titulo.append(acaoCompra(acoes.compra));
   titulo.firstElementChild.textContent = 'Tudo o que entrou e saiu · ' + mesNome + ' de ' + s.mes.y;
   const [mes, base, direcao, conta, busca] = controles.children;
   mes.children[1].textContent = mesNome[0].toUpperCase() + mesNome.slice(1) + ' de ' + s.mes.y;
@@ -120,9 +131,14 @@ function extratoCelular(fontes, s, f, largura, estado, acoes) {
   tela.style.width = '100%'; tela.style.height = '100vh';
   const [header, corpo] = tela.children;
   const mesNome = MESES[s.mes.m - 1];
+  if (acoes.compra) {
+    const entrada = acaoCompra(acoes.compra);
+    entrada.style.alignSelf = 'flex-start';
+    corpo.prepend(entrada);
+  }
   header.firstElementChild.firstElementChild.textContent = mesNome + ' de ' + s.mes.y;
   corpo.style.overflowY = 'auto'; corpo.style.minHeight = '0';
-  const filhos = [...corpo.children];
+  const filhos = [...corpo.children].filter(n => !n.hasAttribute('data-compra'));
   const [mes, base, buscaLinha, chips, resumo, cabDia, linhas] = filhos;
   mes.children[1].textContent = mesNome[0].toUpperCase() + mesNome.slice(1) + ' de ' + s.mes.y;
   mes.children[0].onclick = () => acoes.mes(-1); mes.children[2].onclick = () => acoes.mes(1);
@@ -162,8 +178,8 @@ function extratoCelular(fontes, s, f, largura, estado, acoes) {
       n.children[0].children[1].textContent = selo ? 'em processamento' : interno ? 'não conta como gasto' : (x.rotulo || x.cat) + ' · ' + produtoTxt(x.produto);
       const credito = x.credito > 0;
       n.children[1].textContent = (credito ? '+' : '−') + num(credito ? x.credito : x.debito); if (credito) n.children[1].style.color = VERDE;
-      n.dataset.operacao = x.id; n.setAttribute('aria-label', nomeSemEstado(x) + ', ' + n.children[1].textContent + ', abrir detalhe');
-      n.onclick = () => acoes.operacao(x.id); l.append(n);
+      ligarLinha(n, x, n.children[1].textContent, acoes, n.children[0].children[1]);
+      l.append(n);
     }
     corpo.append(c, l);
   }
@@ -221,6 +237,7 @@ function extratoTablet(fontes, s, f, estado, acoes) {
   header.firstElementChild.firstElementChild.textContent = 'Tudo o que entrou e saiu · ' + mesNome + ' de ' + s.mes.y;
   Object.assign(corpo.style, { overflowY: 'auto', minHeight: '0' });
   const [controles, resumo, ...secoes] = [...corpo.children];
+  if (acoes.compra) corpo.prepend(acaoCompra(acoes.compra));
   const [mes, base, busca, botaoFiltros] = controles.children;
   mes.querySelector('b').textContent = mesNome[0].toUpperCase() + mesNome.slice(1) + ' de ' + s.mes.y;
   mes.querySelector('[aria-label="Mês anterior"]').onclick = () => acoes.mes(-1); mes.querySelector('[aria-label="Próximo mês"]').onclick = () => acoes.mes(1);
@@ -276,8 +293,8 @@ function linhaTablet(x, tpl, primeira, acoes, aberta) {
   if (x.consideraGasto === false) bloco.append(clone(mInterno.children[0].lastElementChild));
   const credito = x.credito > 0, v = n.children[1];
   v.textContent = (credito ? '+' : '−') + 'R$ ' + num(credito ? x.credito : x.debito); if (credito) v.style.color = VERDE;
-  n.dataset.operacao = x.id; n.setAttribute('aria-label', nomeSemEstado(x) + ', ' + v.textContent + ', abrir detalhe');
-  n.setAttribute('aria-expanded', String(aberta === x.id)); n.setAttribute('aria-controls', 'painel-operacao');
-  n.onclick = () => acoes.operacao(x.id);
+  if (!ligarLinha(n, x, v.textContent, acoes, meta)) {
+    n.setAttribute('aria-expanded', String(aberta === x.id)); n.setAttribute('aria-controls', 'painel-operacao');
+  }
   return n;
 }

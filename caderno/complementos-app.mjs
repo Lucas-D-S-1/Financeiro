@@ -1,3 +1,4 @@
+import { abrirCompra, compraDisponivel } from './compras-app.mjs';
 import { seloPerfil } from './perfil-delegado.mjs';
 import './producao-estados.mjs';
 import {maisView,cabecalhoMais,barraIndividual,menuConta,saiuView,barraCelular} from './navegacao-view.mjs';
@@ -30,7 +31,7 @@ function voltarMais(){history.back();}
 function abrirConta(origem){if(menuAberto){fecharConta();return;}origemConta=origem;menuAberto=true;render();host.querySelector('[role=menu] button')?.focus();}
 function fecharConta(){menuAberto=false;render();host.querySelector('[data-conta="'+origemConta+'"]')?.focus({preventScroll:true});}
 function sairPreview(){saida=true;menuAberto=false;window.cadernoSairPreview();render();host.querySelector('[role=heading]')?.focus({preventScroll:true});}
-const acoesNav={conta:abrirConta,voltar:voltarMais,categorias:()=>{scrollMais=host.children[1]?.children[1]?.scrollTop||0;maisAberto=false;origemMais=true;history.pushState({cadernoNav:'categorias'},'');focarTela=true;render();}};
+const acoesNav={compra:!caso&&compraDisponivel()?abrirCompra:null,conta:abrirConta,voltar:voltarMais,categorias:()=>{scrollMais=host.children[1]?.children[1]?.scrollTop||0;maisAberto=false;origemMais=true;history.pushState({cadernoNav:'categorias'},'');focarTela=true;render();}};
 let scrollOperacao={interno:0,janela:0};
 let com=false,mesProj=PADRAO.mes,diaProj=null,evento=null,operacao=null,retornoOperacao=null,selecao=null,indice=PADRAO.indice,dia=PADRAO.dia,scroll=0,retorno=null;
 function render(){

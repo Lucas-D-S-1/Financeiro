@@ -31,6 +31,7 @@ let delegada = false;
 let tela = null, atual = { estado: 'entrada' }, relogio = null;
 
 function rotaInicial() {
+  if (location.hash === '#/compras' || location.hash === '#compras') return 'hoje.html?compras=1';
   const r = location.hash.slice(1).split('?')[0].replace(/\.html$/, '');
   return MODULOS.includes(r) ? location.hash.slice(1).replace(/^([a-z]+)(\.html)?/, '$1.html') : 'hoje.html';
 }

@@ -10,6 +10,7 @@ import { hojeView } from './hoje-view.mjs';
 import { extratoView } from './extrato-view.mjs';
 import { investimentosView } from './investimentos-view.mjs';
 import { barraIndividual, menuConta, saiuView } from './navegacao-view.mjs';
+import { abrirCompra, compraDisponivel, acaoCompra } from './compras-app.mjs';
 import { seloPerfil } from './perfil-delegado.mjs';
 
 const casoCobertura=await window.cadernoExtratoEnvelope();
@@ -22,13 +23,15 @@ const modulo = document.querySelector('script[data-modulo]').dataset.modulo;
 const caso = {};
 const ATIVO = { D007: 'Investimentos', D008: 'Hoje', D009: 'Extrato' }[modulo];
 const DESTINOS = { Hoje: './hoje.html', Extrato: './extrato.html', Calendário: './calendario.html', Projeção: './projecao.html', Categorias: './caixa.html', Investimentos: './investimentos.html', Mais: './caixa.html?mais=1' };
-const via = new URLSearchParams(location.search).get('via');
+const consulta = new URLSearchParams(location.search);
+const via = consulta.get('via');
 
 let menuAberto = false, saida = false, focarTitulo = true, aplicado = false;
 let erroFixture = caso.erro || null;
 const est = { relendo: false, relerFalhou: false };
 const filtro = { periodo: 'mes', direcao: '', conta: '', busca: '' };
 let folha = false, operacao = null, retornoOp = null, assinatura = '', focoApos = null;
+let abrirCompraInicial = consulta.get('compras') === '1';
 
 const largura = () => innerWidth;
 const desktop = () => modulo === 'D009' ? largura() >= 1024 : largura() >= 1200;
@@ -41,6 +44,8 @@ function sair() { saida = true; menuAberto = false; window.cadernoSairPreview();
 function voltarMais() { if (/caixa\.html\?mais=1/.test(document.referrer) && history.length > 1) history.back(); else location.href = './caixa.html?mais=1&origem=investimentos'; }
 
 const acoesExtrato = {
+  compra: compraDisponivel() ? abrirCompra : null,
+  recibo: (gatilho, id) => abrirCompra(gatilho, id),
   mes: d => { operacao = null; focoApos = d < 0 ? '[aria-label="Mês anterior"]' : '[aria-label="Próximo mês"]'; window.cadernoCaixaMes(d); },
   periodo: v => { operacao = null; filtro.periodo = v; focoApos = '[aria-label="Base do período"] [aria-pressed="true"]'; render(); },
   direcao: (v, grupo) => { operacao = null; filtro.direcao = v; focoApos = grupo ? 'input[name="' + grupo + '"]:checked' : '[aria-label="Direção"] [aria-pressed="true"]'; render(); },
@@ -106,7 +111,7 @@ function modeloOpenFinance() {
 
 function ligarNavegacao(view, mob) {
   if (!mob) {
-    view.querySelector('nav')?.replaceWith(barraIndividual(fontes, ATIVO, { conta: abrirConta }, pessoaSessao));
+    view.querySelector('nav')?.replaceWith(barraIndividual(fontes, ATIVO, { conta: abrirConta, compra: modulo === 'D007' ? null : acoesExtrato.compra }, pessoaSessao));
     return;
   }
   for (const n of view.querySelectorAll('nav > span, nav > a')) {
@@ -219,6 +224,16 @@ function render() {
   view.style.fontFamily = 'Geist,system-ui,sans-serif'; view.style.color = '#16171A'; view.style.boxSizing = 'border-box';
   if (mob) { view.style.width = '100%'; view.style.height = '100vh'; view.style.display = 'flex'; view.style.flexDirection = 'column'; view.dataset.tela = view.dataset.tela || 'modulo'; }
   if (!(operacao && largura() < 600)) ligarNavegacao(view, mob);
+  if (mob && modulo === 'D008' && acoesExtrato.compra) {
+    const anterior = [...view.querySelectorAll('button[disabled]')].find(b => b.textContent.startsWith('Lançar compra'));
+    if (anterior) {
+      anterior.nextElementSibling?.remove();
+      anterior.replaceWith(acaoCompra(abrirCompra));
+    } else if (!view.querySelector('[data-compra]')) {
+      const corpo = view.querySelector('header')?.nextElementSibling;
+      corpo?.prepend(acaoCompra(abrirCompra));
+    }
+  }
   if (window.parent !== window && typeof window.parent.cadernoAbrirJulia === 'function' && !operacao) {
     titulo(view, mob)?.append(seloPerfil('Minhas', pessoaSessao === 'Julia'));
   }
@@ -232,6 +247,10 @@ function render() {
   style.textContent = 'button,select,input,nav a{font:inherit;color:inherit}button:focus-visible,[role=button]:focus-visible,[role=link]:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #16171A;outline-offset:2px}.mais-voltar:focus-visible{outline:3px solid #2451B8;outline-offset:-2px}[data-operacao]{cursor:pointer;width:100%;text-align:left;font:inherit}h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,[role=heading][tabindex="-1"]:focus{outline:none}';
   window.cadernoIdentidade(view, pessoaSessao, mob);
   host.replaceChildren(style, view);
+  if (abrirCompraInicial && acoesExtrato.compra) {
+    abrirCompraInicial = false;
+    abrirCompra(host.querySelector('[data-compra]'));
+  }
   // Rolagem do D010: resultado mudou → topo com o resumo visível; senão fica onde estava.
   if (modulo === 'D009' && mob && !operacao) {
     const nova = JSON.stringify(window.__EXTRATO_PREVIEW__.snapshot.txs.map(r => r.id)) + filtro.periodo;

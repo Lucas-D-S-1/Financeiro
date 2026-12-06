@@ -1,3 +1,4 @@
+import { acaoCompra } from './compras-app.mjs';
 import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 // D011 / D001 v2: apenas fontes aprovadas; este controlador usa identidade de fixture.
 const parse=s=>new DOMParser().parseFromString(s,'text/html').querySelector('x-dc > div');
@@ -7,6 +8,13 @@ export function maisView(fontes,acoes){
  const body=root.children[1];body.style.overflowY='auto';body.style.minHeight='0';for(const n of body.children)n.style.flexShrink='0';
  const title=root.querySelector('header').firstElementChild.lastElementChild;title.setAttribute('role','heading');title.setAttribute('aria-level','1');title.tabIndex=-1;
  for(const b of body.querySelectorAll('button')){const nome=b.querySelector('span')?.textContent||b.textContent;if(nome.startsWith('Categorias')){b.dataset.destino='categorias';b.onclick=acoes.categorias;}else if(nome.startsWith('Investimentos')){b.dataset.destino='investimentos';b.onclick=()=>{history.replaceState(history.state,'','./caixa.html?mais=1&origem=investimentos');location.href='./investimentos.html?via=mais';};}else if(nome.startsWith('Sua conta')){b.dataset.conta='mais';b.onclick=()=>acoes.conta('mais');}}
+ if (acoes.compra) {
+   const telegram = [...body.querySelectorAll('h2')].find(h => h.textContent === 'Pelo Telegram');
+   if (telegram) {
+     telegram.nextElementSibling.textContent = 'Novas posições de investimento são registradas pelo Telegram.';
+     telegram.before(acaoCompra(acoes.compra));
+   }
+ }
  const conta=root.querySelector('header button');conta.dataset.conta='topo';conta.onclick=()=>acoes.conta('topo');return root;
 }
 export function cabecalhoMais(fontes,root,acoes){
@@ -18,6 +26,13 @@ export function cabecalhoMais(fontes,root,acoes){
 export function barraIndividual(fontes,ativo,acoes,pessoa=window.cadernoPerfil?.()){
  const nav=clone(parse(fontes.D011_Navegacao).querySelector('nav'));
  for(const a of nav.querySelectorAll('a')){const n=a.textContent;a.removeAttribute('aria-current');a.style.removeProperty('background');a.style.removeProperty('border-radius');a.style.removeProperty('font-weight');if(n===ativo){a.setAttribute('aria-current','page');a.style.background='#C8F04A';a.style.borderRadius='8px';a.style.fontWeight='600';}const url={Hoje:'./hoje.html',Extrato:'./extrato.html',Categorias:'./caixa.html',Calendário:'./calendario.html',Projeção:'./projecao.html',Investimentos:'./investimentos.html'}[n];if(url){a.href=url;}else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');a.tabIndex=0;a.title='Indisponível nesta versão';a.textContent=n+' · indisponível';}}
+ if (acoes.compra) {
+   const original = nav.querySelector('button[aria-describedby="nav-lancar"]');
+   if (original) {
+     original.replaceWith(acaoCompra(acoes.compra));
+     nav.querySelector('#nav-lancar')?.remove();
+   }
+ }
  if(pessoa==='Julia'){nav.querySelector('button[aria-haspopup]').replaceWith(clone(parse(fontes.D016_Julia_Desktop).querySelector('nav button[aria-haspopup]')));for(const s of nav.querySelectorAll('span'))if(s.textContent==='Com a Julia')s.textContent='Com o Lucas';}const conta=nav.querySelector('button[aria-haspopup]');conta.dataset.conta='topo';conta.onclick=()=>acoes.conta('topo');nav.style.position='relative';return nav;
 }
 export function menuConta(fontes,mob,acoes,pessoa='Lucas'){

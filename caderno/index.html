@@ -4797,10 +4797,38 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenuPerfil();}
       tabelaTexto: brl2(s.porCat[CAT_ACERTO]), liquido: isLiq(), proprias: perfil === 'Julia', shared: perfil === 'Lucas',
       itens: itens.map(x => ({ ...x, abre: !x.r.projetado && x.r.produto !== 'sintetico' && getMovimentosDisplay().some(r => r.id === x.r.id) })) };
   };
+  window.cadernoCompras = async (rota, corpo, signal) => {
+    if (!escopoAtivo()) throw Object.assign(new Error('Sessão encerrada'), { estado: 'sessao' });
+    const t = idToken, p = perfil;
+    const prazo = AbortSignal.timeout(22_000);
+    const r = await fetch(PAINEL_API + '/compras' + rota, {
+      method: corpo ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + t, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+      signal: signal ? AbortSignal.any([signal, prazo]) : prazo,
+      cache: 'no-store', credentials: 'omit',
+    });
+    const v = await r.json().catch(() => ({}));
+    if (!escopoAtivo() || idToken !== t || perfil !== p) {
+      throw Object.assign(new Error('Sessão encerrada'), { estado: 'sessao' });
+    }
+    if (r.status === 401) {
+      erroDaApi(r, {});
+      mostrarTelaDeEntrada();
+    }
+    if (!r.ok || !Object.keys(v).length) {
+      throw Object.assign(new Error('Falha na operação do Caderno'), {
+        estado: r.status === 401 ? 'sessao' : v.estado || 'indisponivel',
+      });
+    }
+    return v;
+  };
+
   // ── Open Finance (D-027) ──────────────────────────────────────────────
   // Só o Lucas tem conexões; a regra vem do perfil declarado pela base, nunca
   // do e-mail. Sem o bloco na leitura, a faixa aparece "sem sincronização
   // registrada" em vez de sumir.
+
   window.cadernoOpenFinance = () => escopoAtivo() && perfil === 'Lucas'
     ? (respostaCaderno.openFinance || { ultima: null }) : null;
   // POST /sincronizar e, terminado, a mesma releitura do "Reler a base".
