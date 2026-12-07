@@ -4821,6 +4821,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenuPerfil();}
   };
 
   window.cadernoCompras = (rota, corpo, signal) => operarCaderno('/compras' + rota, corpo, signal);
+  window.cadernoCasal = (rota, corpo, signal) => operarCaderno('/casal' + rota, corpo, signal);
   window.cadernoConciliacao = (rota, corpo, signal) => {
     if (!escopoAtivo() || perfil !== 'Lucas') {
       return Promise.reject(Object.assign(new Error('Sessão encerrada'), { estado: 'sessao' }));
@@ -4875,5 +4876,5 @@ window.cadernoInvestimentos=()=>{if(!window.cadernoCaixaEscopoAtivo())return nul
 window.cadernoExtrato=f=>{if(!window.cadernoCaixaEscopoAtivo())return null;periodoFiltro=f.periodo==='fatura'?'fatura':'mes';direcaoFiltro=['Débito','Crédito'].includes(f.direcao)?f.direcao:'';const sel=document.getElementById('cartao-sel');sel.value=[...sel.options].some(o=>o.value===f.conta)?f.conta:'';document.getElementById('trans-search').value=f.busca||'';renderTransacoes();const s=window.__CADERNO_EXTRATO__;return{escopo:'pessoa',perfil,mes:{...mesAtual},...s,txs:s.txs.map(r=>({...r,rotulo:rotuloCat(r.cat)})),contas:[...new Set(getMovimentosDisplay().filter(r=>periodoFiltro==='fatura'?r.fatura===s.ms:r.mes===s.ms).map(r=>r.banco))].filter(b=>b&&b!=='—').sort((a,b)=>a.localeCompare(b,'pt-BR')),incompleto:ledgerIncompletoPorPerfil[perfil]===true};};
 window.cadernoHoje=()=>{if(!window.cadernoCaixaEscopoAtivo())return null;const s=window.cadernoCaixaAtual();const ms=mesStr(mesAtual.m,mesAtual.y);const contas=new Map();for(const r of getMovimentosDisplay())if(r.produto==='conta'&&r.mes===ms&&r.banco&&r.banco!=='—')contas.set(r.banco+'|conta',{banco:r.banco,produto:'conta'});return{escopo:'pessoa',perfil,mes:{...mesAtual},ultimos:s.ultimos,saldosBrutos:(window.__CADERNO_SALDOS_BRUTOS__||[]).map(r=>({...r})),contasLedger:[...contas.values()],emAberto:[...(bancosEmAberto[perfil+'|'+ms]||[])],incompleto:ledgerIncompletoPorPerfil[perfil]===true};};
 window.cadernoReler=async()=>{if(!window.cadernoCaixaEscopoAtivo())return false;const area=document.getElementById('reemb-alert-area');area.innerHTML='';await atualizarDados();return !/Não foi possível atualizar/.test(area.textContent);};
-</script><script type="module" src="./shell-producao.mjs?v=20261206-conciliacao"></script></body>
+</script><script type="module" src="./shell-producao.mjs?v=20261206-casal"></script></body>
 </html>

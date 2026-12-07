@@ -1,5 +1,7 @@
 import { GRUPOS, chaveLocal, deslocarMes, lerMes, mesExtenso, mesValido, moeda } from './mensal.mjs';
 import { lerProjecao } from './projecao.mjs';
+import { casalDisponivel } from './casal-app.mjs';
+import { linkCasal } from './navegacao-view.mjs';
 import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 
 const pais = window.parent;
@@ -257,6 +259,7 @@ app.addEventListener('click', e => {
     perfis.append(minhas);
     if (pais.cadernoPodeAbrirJulia?.()) perfis.append(posto('Julia · somente leitura', 'data-julia'));
     perfis.append(linkPiloto());
+    if(casalDisponivel()) perfis.append(linkCasal());
     return;
   }
   if (alvo.dataset.item) { dialogo(detalhe(modelo.itens.find(i => i.id === alvo.dataset.item))); return; }

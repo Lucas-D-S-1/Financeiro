@@ -12,6 +12,7 @@ import { investimentosView } from './investimentos-view.mjs';
 import { barraIndividual, menuConta, saiuView } from './navegacao-view.mjs';
 import { abrirCompra, compraDisponivel, acaoCompra } from './compras-app.mjs';
 import { seloPerfil } from './perfil-delegado.mjs';
+import { casalDisponivel, marcarParaCasal } from './casal-app.mjs';
 
 const casoCobertura=await window.cadernoExtratoEnvelope();
 const pessoaSessao=window.cadernoPerfil();
@@ -183,9 +184,11 @@ function construir(mob) {
   window.__EXTRATO_PREVIEW__ = { snapshot: s, filtro: { ...filtro } };
   if (operacao) {
     const L = largura();
+    const compartilhar = operacao.valor<0 && casalDisponivel()
+      ? gatilho=>marcarParaCasal(gatilho,operacao.id) : null;
     // < 600: tela cheia D003_Celular_v3, como antes.
-    if (L < 600) { const op = operacaoView(fontes, operacao, true, { fechar: fecharOperacao, contexto: [] }); op.firstElementChild.textContent = '‹ Extrato'; op.dataset.tela = 'operacao'; return op; }
-    const op = operacaoView(fontes, operacao, false, { fechar: fecharOperacao, contexto: [] });
+    if (L < 600) { const op = operacaoView(fontes, operacao, true, { fechar: fecharOperacao, contexto: [], compartilhar }); op.firstElementChild.textContent = '‹ Extrato'; op.dataset.tela = 'operacao'; return op; }
+    const op = operacaoView(fontes, operacao, false, { fechar: fecharOperacao, contexto: [], compartilhar });
     const aside = op.querySelector('aside'); aside.id = 'painel-operacao';
     marcarPainel(aside, s.txs.find(r => r.id === operacao.id));
     const lista = extratoView(fontes, s, filtro, L, { aberta: operacao.id }, acoesExtrato);

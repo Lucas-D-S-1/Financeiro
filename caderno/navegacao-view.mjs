@@ -1,4 +1,5 @@
 import { acaoCompra } from './compras-app.mjs';
+import { casalDisponivel } from './casal-app.mjs';
 import { linkPiloto, seloPerfil } from './perfil-delegado.mjs';
 // D011 / D001 v2: apenas fontes aprovadas; este controlador usa identidade de fixture.
 const parse=s=>new DOMParser().parseFromString(s,'text/html').querySelector('x-dc > div');
@@ -6,6 +7,12 @@ const clone=n=>document.importNode(n,true);
 function linkConferencia() {
  const a=document.createElement('a');
  a.href='./conciliacao.html';a.textContent='A conferir';
+ a.style.cssText='display:flex;align-items:center;padding:8px 10px;min-height:44px;color:#35275b';
+ return a;
+}
+export function linkCasal() {
+ const a=document.createElement('a');
+ a.href='./casal.html';a.textContent='Casal e acerto';
  a.style.cssText='display:flex;align-items:center;padding:8px 10px;min-height:44px;color:#35275b';
  return a;
 }
@@ -25,6 +32,7 @@ export function maisView(fontes,acoes){
      telegram.before(acaoCompra(acoes.compra));
    }
  }
+ if(casalDisponivel())body.prepend(linkCasal());
  if(temConciliacao())body.prepend(linkConferencia());
  const conta=root.querySelector('header button');conta.dataset.conta='topo';conta.onclick=()=>acoes.conta('topo');return root;
 }
@@ -36,7 +44,7 @@ export function cabecalhoMais(fontes,root,acoes){
 }
 export function barraIndividual(fontes,ativo,acoes,pessoa=window.cadernoPerfil?.()){
  const nav=clone(parse(fontes.D011_Navegacao).querySelector('nav'));
- for(const a of nav.querySelectorAll('a')){const n=a.textContent;a.removeAttribute('aria-current');a.style.removeProperty('background');a.style.removeProperty('border-radius');a.style.removeProperty('font-weight');if(n===ativo){a.setAttribute('aria-current','page');a.style.background='#C8F04A';a.style.borderRadius='8px';a.style.fontWeight='600';}const url={Hoje:'./hoje.html',Extrato:'./extrato.html',Categorias:'./caixa.html',Calendário:'./calendario.html',Projeção:'./projecao.html',Investimentos:'./investimentos.html'}[n];if(url){a.href=url;}else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');a.tabIndex=0;a.title='Indisponível nesta versão';a.textContent=n+' · indisponível';}}
+ for(const a of nav.querySelectorAll('a')){const n=a.textContent;a.removeAttribute('aria-current');a.style.removeProperty('background');a.style.removeProperty('border-radius');a.style.removeProperty('font-weight');if(n===ativo){a.setAttribute('aria-current','page');a.style.background='#C8F04A';a.style.borderRadius='8px';a.style.fontWeight='600';}const url={Hoje:'./hoje.html',Extrato:'./extrato.html',Categorias:'./caixa.html',Calendário:'./calendario.html',Projeção:'./projecao.html',Investimentos:'./investimentos.html'}[n];if(url){a.href=url;}else if(n.trim()==='Casal e acerto'&&casalDisponivel()){a.href='./casal.html';}else{a.removeAttribute('href');a.setAttribute('aria-disabled','true');a.tabIndex=0;a.title='Indisponível nesta versão';a.textContent=n+' · indisponível';}}
  if (acoes.compra) {
    const original = nav.querySelector('button[aria-describedby="nav-lancar"]');
    if (original) {
@@ -85,6 +93,7 @@ export function menuConta(fontes,mob,acoes,pessoa='Lucas'){
    const reserva = linkPiloto();
    reserva.style.cssText = 'display:flex;align-items:center;padding:4px 8px;min-height:36px;color:#432274';
    opcoes.append(reserva);
+   if(casalDisponivel())opcoes.append(linkCasal());
    sair ? sair.before(opcoes) : menu.append(opcoes);
  }
  root.onkeydown = e => {
